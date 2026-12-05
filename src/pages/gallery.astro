@@ -50,7 +50,17 @@ const images = getGalleryImages();
       <button class="lb-close" id="lbClose" type="button" aria-label="Close image">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
+      {images.length > 1 ? (
+        <button class="lb-nav lb-prev" id="lbPrev" type="button" aria-label="Previous image">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+      ) : null}
       <img class="lb-img" id="lbImg" alt="" />
+      {images.length > 1 ? (
+        <button class="lb-nav lb-next" id="lbNext" type="button" aria-label="Next image">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      ) : null}
     </div>
   </main>
   <SiteFooter settings={settings} sections={sections} socials={socials} anchorBase="/" />
@@ -93,18 +103,46 @@ const images = getGalleryImages();
     transition: background-color 150ms ease;
   }
   .lb-close:hover { background: rgba(255, 255, 255, 0.24); }
+
+  .lb-nav {
+    position: fixed; top: 50%; transform: translateY(-50%); z-index: 101;
+    display: grid; place-items: center; width: 3rem; height: 3rem;
+    border-radius: 50%; color: #fff;
+    background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25);
+    transition: background-color 150ms ease;
+  }
+  .lb-nav:hover { background: rgba(255, 255, 255, 0.24); }
+  .lb-prev { left: clamp(0.75rem, 3vw, 2rem); }
+  .lb-next { right: clamp(0.75rem, 3vw, 2rem); }
+  @media (max-width: 560px) {
+    .lb-nav { width: 2.6rem; height: 2.6rem; top: auto; bottom: clamp(1rem, 6vw, 2.5rem); transform: none; }
+  }
 </style>
 
 <script>
   const lb = document.getElementById('lightbox');
   const lbImg = document.getElementById('lbImg') as HTMLImageElement | null;
   const lbClose = document.getElementById('lbClose');
+  const lbPrev = document.getElementById('lbPrev');
+  const lbNext = document.getElementById('lbNext');
   let lastFocus: HTMLElement | null = null;
 
-  function openLb(src: string, trigger: HTMLElement) {
+  // Ordered list of all gallery images, so prev/next can step through them.
+  const items = Array.from(document.querySelectorAll<HTMLAnchorElement>('.g-item'));
+  const sources = items.map((a) => a.getAttribute('data-full') || '');
+  const alts = items.map((a) => a.querySelector('img')?.getAttribute('alt') || '');
+  let index = 0;
+
+  function show(i: number) {
+    if (!lbImg || sources.length === 0) return;
+    index = (i + sources.length) % sources.length; // wrap around
+    lbImg.src = sources[index];
+    lbImg.alt = alts[index];
+  }
+  function openLb(i: number, trigger: HTMLElement) {
     if (!lb || !lbImg) return;
     lastFocus = trigger;
-    lbImg.src = src;
+    show(i);
     lb.removeAttribute('hidden');
     document.body.style.overflow = 'hidden';
     lbClose?.focus();
@@ -117,15 +155,21 @@ const images = getGalleryImages();
     lastFocus?.focus();
   }
 
-  document.querySelectorAll<HTMLAnchorElement>('.g-item').forEach((a) => {
+  items.forEach((a, i) => {
     a.addEventListener('click', (e) => {
-      const full = a.getAttribute('data-full');
-      if (!full) return;
+      if (!a.getAttribute('data-full')) return;
       e.preventDefault();
-      openLb(full, a);
+      openLb(i, a);
     });
   });
+  lbPrev?.addEventListener('click', (e) => { e.stopPropagation(); show(index - 1); });
+  lbNext?.addEventListener('click', (e) => { e.stopPropagation(); show(index + 1); });
   lbClose?.addEventListener('click', closeLb);
   lb?.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lb && !lb.hasAttribute('hidden')) closeLb(); });
+  document.addEventListener('keydown', (e) => {
+    if (!lb || lb.hasAttribute('hidden')) return;
+    if (e.key === 'Escape') closeLb();
+    else if (e.key === 'ArrowLeft') show(index - 1);
+    else if (e.key === 'ArrowRight') show(index + 1);
+  });
 </script>

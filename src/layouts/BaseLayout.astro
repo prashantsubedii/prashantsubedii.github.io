@@ -112,14 +112,13 @@ const allLd = [personLd, profilePageLd, websiteLd, ...jsonLd];
       <script type="application/ld+json" is:inline set:html={JSON.stringify(obj)} />
     ))}
 
-    <!-- Theme: light by default; respect saved choice, else system. Applied before paint. -->
+    <!-- Theme: light by default; dark only when the visitor has chosen it. Applied before paint. -->
     <script is:inline>
       (function () {
         try {
-          var saved = localStorage.getItem('theme');
-          var dark = saved ? saved === 'dark'
-            : window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+          if (localStorage.getItem('theme') === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
         } catch (e) {}
       })();
     </script>
