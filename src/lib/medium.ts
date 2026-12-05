@@ -1,111 +1,143 @@
-// Build-time Medium integration. Fetches the author's RSS feed and parses it
-// into typed posts (title, link, cover image, tags, excerpt, reading time).
-// Runs during `astro build`; fails soft (returns []) so the site always builds
-// even offline or if Medium is unreachable.
+// ---------------------------------------------------------------------------
+// Medium integration. Fetches the public RSS feed at BUILD time, parses the
+// posts (full `content:encoded` HTML), sanitizes them, and exposes them so the
+// site can render each article in its own UI — no redirect to Medium.
+//
+// Note: Medium's RSS feed returns roughly the 10 most recent stories. A rebuild
+// refreshes the list. If the feed can't be reached the getters return [] and
+// the pages fall back to an empty state (so builds never break offline).
+// ---------------------------------------------------------------------------
 import DOMPurify from 'isomorphic-dompurify';
-import { readingMinutes } from './format';
+
+const FEED_URL = 'https://medium.com/feed/@prashantsubedii';
+const PROFILE_URL = 'https://medium.com/@prashantsubedii';
 
 export interface MediumPost {
-  slug: string;            // last URL segment, used for /blog/[slug]
+  slug: string;
   title: string;
-  url: string;             // canonical Medium URL
-  date: string | null;     // ISO
-  thumbnail: string | null;
+  url: string;            // canonical Medium URL (for "View on Medium")
+  date: string;           // ISO date
+  dateDisplay: string;    // e.g. "15 January 2026"
+  author: string;
   tags: string[];
+  html: string;           // sanitized article HTML
   excerpt: string;
-  readingMinutes: number;
-  content: string;         // sanitized full HTML (for on-site rendering)
+  thumbnail: string | null;
+  readingTime: number;    // minutes
+}
+
+export const MEDIUM_PROFILE = PROFILE_URL;
+
+function stripCdata(value: string): string {
+  const v = value.trim();
+  const m = v.match(/^<!\[CDATA\[([\s\S]*?)\]\]>$/);
+  return (m ? m[1] : v).trim();
+}
+
+function tagInner(block: string, tag: string): string | null {
+  const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'i');
+  const m = block.match(re);
+  return m ? stripCdata(m[1]) : null;
 }
 
 function decodeEntities(s: string): string {
   return s
-    .replace(/<!\[CDATA\[(.*?)\]\]>/gs, '$1')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/gi, "'")
-    .replace(/&nbsp;/g, ' ').replace(/&hellip;/g, '…');
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/g, "'")
+    .replace(/&#8217;/g, '’').replace(/&#8216;/g, '‘')
+    .replace(/&#8220;/g, '“').replace(/&#8221;/g, '”')
+    .replace(/&#8230;/g, '…').replace(/&nbsp;/g, ' ');
 }
 
-function tag(block: string, name: string): string | null {
-  const m = block.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, 'i'));
-  return m ? decodeEntities(m[1]).trim() : null;
+function slugify(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim().replace(/\s+/g, '-').replace(/-+/g, '-')
+    .slice(0, 80) || 'post';
 }
 
-function upgradeImage(src: string): string {
-  // Medium serves feed thumbnails tiny (…/max/854/…). Ask for a larger crop.
-  return src.replace(/\/(?:max|fit\/c)\/\d+(?:\/\d+\/\d+)?\//, '/max/1200/');
+function parseItem(block: string): MediumPost | null {
+  const rawTitle = tagInner(block, 'title');
+  const link = tagInner(block, 'link');
+  let html = tagInner(block, 'content:encoded');
+  if (!rawTitle || !html) return null;
+
+  const title = decodeEntities(rawTitle);
+  const author = decodeEntities(tagInner(block, 'dc:creator') ?? 'Prashant Subedi');
+  const pub = tagInner(block, 'pubDate');
+  const date = pub ? new Date(pub) : new Date();
+  const tags = [...block.matchAll(/<category>([\s\S]*?)<\/category>/g)]
+    .map((m) => decodeEntities(stripCdata(m[1])))
+    .filter(Boolean);
+
+  // Remove Medium's tracking pixel(s) before sanitizing.
+  html = html.replace(/<img[^>]*\/_\/stat[^>]*>/gi, '');
+
+  const safe = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: ['p', 'a', 'em', 'strong', 'b', 'i', 'u', 'h1', 'h2', 'h3', 'h4', 'blockquote',
+      'ul', 'ol', 'li', 'pre', 'code', 'img', 'figure', 'figcaption', 'br', 'hr', 'span'],
+    ALLOWED_ATTR: ['href', 'src', 'alt', 'title'],
+  });
+
+  const images = [...safe.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+  const thumbnail = images[0] ?? null;
+
+  const text = decodeEntities(safe.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+  const excerpt = text.slice(0, 180).trim() + (text.length > 180 ? '…' : '');
+  const words = text ? text.split(/\s+/).length : 0;
+  const readingTime = Math.max(1, Math.round(words / 200));
+
+  return {
+    slug: slugify(title),
+    title,
+    url: (link ?? PROFILE_URL).split('?')[0],
+    date: date.toISOString(),
+    dateDisplay: date.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }),
+    author,
+    tags,
+    html: safe,
+    excerpt,
+    thumbnail,
+    readingTime,
+  };
 }
 
-/**
- * @param handle Medium username without the leading '@' (e.g. 'prashantsubedii')
- */
-const feedCache = new Map<string, { expires: number; posts: Promise<MediumPost[]> }>();
+let cache: MediumPost[] | null = null;
 
-export async function getMediumPosts(handle: string, limit = 6): Promise<MediumPost[]> {
-  const key = handle.replace(/^@/, '').trim();
-  if (!key) return [];
-  let cached = feedCache.get(key);
-  if (!cached || cached.expires <= Date.now()) {
-    cached = { expires: Date.now() + 5 * 60_000, posts: fetchMediumPosts(key) };
-    feedCache.set(key, cached);
-  }
-  return (await cached.posts).slice(0, limit);
-}
-
-async function fetchMediumPosts(handle: string): Promise<MediumPost[]> {
-  if (!handle) return [];
-  const feed = `https://medium.com/feed/@${handle.replace(/^@/, '')}`;
+export async function getMediumPosts(): Promise<MediumPost[]> {
+  if (cache) return cache;
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
-    const res = await fetch(feed, {
-      signal: controller.signal,
-      headers: { 'user-agent': 'Mozilla/5.0 (portfolio build)' },
+    const res = await fetch(FEED_URL, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (portfolio static build)' },
+      signal: AbortSignal.timeout(20000),
     });
-    clearTimeout(timer);
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error(`feed returned ${res.status}`);
     const xml = await res.text();
 
-    const items = xml.split(/<item>/).slice(1).map((s) => s.split('</item>')[0]);
-    const posts: MediumPost[] = [];
-    for (const it of items) {
-      const title = tag(it, 'title');
-      const rawLink = tag(it, 'link');
-      if (!title || !rawLink) continue;
-      const url = rawLink.split('?')[0];
+    const items = xml.split('<item>').slice(1).map((s) => s.split('</item>')[0]);
+    const posts = items.map(parseItem).filter((p): p is MediumPost => p !== null);
 
-      const rawContent = (it.match(/<content:encoded>([\s\S]*?)<\/content:encoded>/i)?.[1]) ?? '';
-      const decoded = decodeEntities(rawContent);
-      const imgMatch = decoded.match(/<img[^>]+src="([^"]+)"/i);
-      const thumbnail = imgMatch ? upgradeImage(imgMatch[1]) : null;
-
-      const text = decoded.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      const excerpt = text.slice(0, 180).replace(/\s+\S*$/, '') + (text.length > 180 ? '…' : '');
-
-      // Sanitize the full HTML so we can render it safely on our own page.
-      const content = DOMPurify.sanitize(decoded, {
-        ALLOWED_TAGS: ['h1', 'h2', 'h3', 'h4', 'p', 'a', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code',
-          'strong', 'em', 'b', 'i', 'figure', 'figcaption', 'img', 'hr', 'br', 'em', 'span'],
-        ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'target', 'rel'],
-      });
-
-      const tags = [...it.matchAll(/<category>([\s\S]*?)<\/category>/gi)]
-        .map((m) => decodeEntities(m[1]).trim()).filter(Boolean).slice(0, 4);
-
-      const pub = tag(it, 'pubDate');
-      const date = pub ? new Date(pub).toISOString() : null;
-      const slug = (url.split('?')[0].split('/').pop() || '').trim() || `post-${posts.length + 1}`;
-
-      posts.push({ slug, title, url, date, thumbnail, tags, excerpt, readingMinutes: readingMinutes(text), content });
+    // Ensure unique slugs.
+    const seen = new Set<string>();
+    for (const p of posts) {
+      let slug = p.slug, i = 2;
+      while (seen.has(slug)) slug = `${p.slug}-${i++}`;
+      p.slug = slug;
+      seen.add(slug);
     }
+
+    posts.sort((a, b) => +new Date(b.date) - +new Date(a.date));
+    cache = posts;
     return posts;
-  } catch {
+  } catch (err) {
+    console.warn('[medium] could not load feed:', (err as Error)?.message ?? err);
     return [];
   }
 }
 
-/** Extract a Medium handle from a social URL like https://medium.com/@name. */
-export function mediumHandleFrom(url: string | null | undefined): string | null {
-  if (!url) return null;
-  const m = url.match(/medium\.com\/@?([A-Za-z0-9._-]+)/i) || url.match(/([A-Za-z0-9._-]+)\.medium\.com/i);
-  return m ? m[1].replace(/^@/, '') : null;
+export async function getMediumPost(slug: string): Promise<MediumPost | null> {
+  const posts = await getMediumPosts();
+  return posts.find((p) => p.slug === slug) ?? null;
 }

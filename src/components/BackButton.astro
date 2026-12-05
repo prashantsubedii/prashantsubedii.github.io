@@ -1,0 +1,46 @@
+---
+// Fixed "Back" button for standalone pages (stays in place while scrolling).
+import LucideIcon from './LucideIcon.astro';
+interface Props { href?: string; label?: string; }
+const { href = '/', label = 'Back' } = Astro.props;
+---
+<a href={href} class="fixed-back" data-fixed-back aria-label={label}>
+  <LucideIcon name="arrow-left" size={16} />
+  <span class="fb-label">{label}</span>
+</a>
+
+<style>
+  .fixed-back {
+    position: fixed; z-index: 45;
+    top: calc(var(--nav-height) + 0.85rem);
+    left: clamp(0.85rem, 4vw, 1.5rem);
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.5rem 0.85rem; border-radius: 999px;
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--color-border); box-shadow: var(--shadow-card);
+    color: var(--color-muted); font-size: 0.85rem; font-weight: 500;
+    transition: color 150ms ease, border-color 150ms ease;
+  }
+  .fixed-back:hover { color: var(--color-text); border-color: var(--color-faint); }
+
+  /* Icon-only circle on small screens so it never overlaps content */
+  @media (max-width: 900px) {
+    .fixed-back { padding: 0.5rem; width: 2.4rem; height: 2.4rem; justify-content: center; }
+    .fb-label { display: none; }
+  }
+</style>
+
+<script>
+  document.querySelectorAll('[data-fixed-back]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      try {
+        const sameOrigin = document.referrer && new URL(document.referrer).origin === location.origin;
+        if (window.history.length > 1 && sameOrigin) {
+          e.preventDefault();
+          history.back();
+        }
+      } catch {}
+    });
+  });
+</script>

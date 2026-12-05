@@ -33,7 +33,7 @@ export const CONTACT_FORM_ENDPOINT = 'https://formspree.io/f/mregongl';
 // ---------------------------------------------------------------------------
 const HERO: Hero = {
   headline: 'Prashant Subedi',
-  descriptor: 'Aspiring AI/ML Engineer, Researcher and Tech Community Builder',
+  descriptor: 'B.Sc. CSIT Student, Aspiring AI/ML Engineer',
   description:
     'I explore how machine learning can solve meaningful problems. Based in Nepal, I turn curiosity into practical AI projects and bring people together through workshops, hackathons and shared learning.',
   availability_text: null,
@@ -78,7 +78,7 @@ const SECTIONS: SectionMeta[] = [
   { key: 'featured-projects', label: 'Projects', is_visible: true, in_nav: true, sort_order: 50 },
   // Shown automatically once CERTIFICATES below has entries.
   { key: 'certificates', label: 'Certificates', is_visible: true, in_nav: true, sort_order: 60 },
-  { key: 'blog', label: 'Blog', is_visible: true, in_nav: true, sort_order: 70 },
+  // Blog/Medium intentionally unlinked for now.
   { key: 'contact', label: 'Contact', is_visible: true, in_nav: true, sort_order: 80 },
 ];
 
@@ -183,7 +183,7 @@ const SOCIALS: SocialLink[] = [
   { id: 'github', platform: 'github', label: 'GitHub', url: 'https://github.com/prashantsubedii', icon: 'github', sort_order: 10 },
   { id: 'linkedin', platform: 'linkedin', label: 'LinkedIn', url: 'https://linkedin.com/in/prashantsubedii', icon: 'linkedin', sort_order: 20 },
   { id: 'researchgate', platform: 'researchgate', label: 'ResearchGate', url: 'https://www.researchgate.net/profile/Prashant-Subedi-7', icon: 'researchgate', sort_order: 25 },
-  { id: 'medium', platform: 'medium', label: 'Medium', url: 'https://medium.com/@prashantsubedii', icon: 'pen-tool', sort_order: 30 },
+  // Medium intentionally unlinked for now.
   { id: 'email', platform: 'email', label: 'Email', url: 'mailto:contactprashantsubedi@gmail.com', icon: 'mail', sort_order: 40 },
   { id: 'instagram', platform: 'instagram', label: 'Instagram', url: 'https://www.instagram.com/prashanttsubedi/', icon: 'instagram', sort_order: 50 },
 ];

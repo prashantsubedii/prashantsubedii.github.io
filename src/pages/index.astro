@@ -9,18 +9,11 @@ import Education from '../components/sections/Education.astro';
 import Skills from '../components/sections/Skills.astro';
 import Projects from '../components/sections/Projects.astro';
 import Certificates from '../components/sections/Certificates.astro';
-import BlogPreview from '../components/sections/BlogPreview.astro';
 import Contact from '../components/sections/Contact.astro';
 import { getHomeContent } from '../lib/content';
-import { mediumHandleFrom } from '../lib/medium';
-import { getWritingPosts } from '../lib/writing';
 import { getPinnedRepos } from '../lib/github';
 
 const c = await getHomeContent();
-
-// Writing: pull recent articles straight from Medium at build time.
-const mediumHandle = mediumHandleFrom(c.socials.find((s) => s.platform === 'medium')?.url) ?? 'prashantsubedii';
-const mediumPosts = await getWritingPosts(mediumHandle);
 
 // GitHub pinned repos (kept up to date by .github/workflows/update-pinned.yml).
 const repos = getPinnedRepos();
@@ -48,7 +41,6 @@ const ordered = c.sections.sort((a, b) => a.sort_order - b.sort_order);
         case 'skills': return <Skills section={s} categories={c.skills} />;
         case 'featured-projects': return <Projects section={s} projects={c.projects} repos={repos} />;
         case 'certificates': return c.certificates.length ? <Certificates section={s} items={c.certificates} /> : null;
-        case 'blog': return <BlogPreview section={s} posts={mediumPosts} handle={mediumHandle} />;
         case 'contact': return <Contact section={s} settings={c.settings} socials={c.socials} />;
         default: return null;
       }

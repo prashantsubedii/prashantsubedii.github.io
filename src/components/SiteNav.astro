@@ -1,15 +1,23 @@
 ---
 import type { SectionMeta, SiteSettings } from '../lib/types';
 import BrandMark from './BrandMark.astro';
+import LucideIcon from './LucideIcon.astro';
 import { getLocalFrames } from '../lib/frames';
 interface Props { sections: SectionMeta[]; settings: SiteSettings; anchorBase?: string; }
 const { sections, settings, anchorBase = '' } = Astro.props;
-// On non-home pages, section anchors must point back to the homepage ('/#about').
 const brandHref = anchorBase ? anchorBase : '#home';
-// Nav is derived from src/lib/content.ts: only visible sections that opted into the nav.
-// 'contact' becomes a button.
 const HIDDEN_FROM_NAV = ['contact'];
 const hasFrames = getLocalFrames().length > 0;
+
+// Standalone pages reachable from the "More" dropdown.
+const MORE_LINKS = [
+  { href: '/writing', label: 'Writing', icon: 'pen-tool' },
+  { href: '/gallery', label: 'Gallery', icon: 'image' },
+  { href: '/workshops', label: 'Workshops', icon: 'users' },
+  { href: '/certifications', label: 'Certifications', icon: 'award' },
+];
+const currentPath = Astro.url.pathname.replace(/\/$/, '');
+const inMore = MORE_LINKS.some((m) => currentPath === m.href);
 const navItems = sections
   .filter((s) => s.is_visible && s.in_nav && !HIDDEN_FROM_NAV.includes(s.key))
   .sort((a, b) => a.sort_order - b.sort_order);
@@ -17,7 +25,7 @@ const contactSection = sections.find((s) => s.key === 'contact' && s.is_visible 
 ---
 <header class="site-nav" id="siteNav">
   <div class="container-page nav-inner">
-    <a href={brandHref} class="brand" aria-label={`${settings.site_name} | home`}>
+    <a href={brandHref} class="brand" aria-label={`${settings.site_name}, home`}>
       <BrandMark />
       <span class="brand-name">{settings.site_name}</span>
     </a>
@@ -26,172 +34,277 @@ const contactSection = sections.find((s) => s.key === 'contact' && s.is_visible 
       {navItems.map((s) => (
         <a href={`${anchorBase}#${s.key === 'hero' ? 'home' : s.key}`} class="nav-link" data-section={s.key}>{s.label}</a>
       ))}
-    {hasFrames ? <a href="/frames" class="nav-link">Frames</a> : null}
+      {hasFrames ? <a href="/frames" class="nav-link">Frames</a> : null}
+      {contactSection ? (
+        <a href={`${anchorBase}#contact`} class="nav-link" data-section="contact">Contact</a>
+      ) : null}
+
+      <div class="nav-dd">
+        <button type="button" id="moreBtn" class={`nav-link nav-dd-btn${inMore ? ' active' : ''}`} aria-expanded="false" aria-haspopup="true" aria-controls="moreMenu">
+          More <LucideIcon name="chevron-down" size={15} class="dd-caret" />
+        </button>
+        <div class="nav-dd-menu" id="moreMenu" role="menu">
+          {MORE_LINKS.map((m) => (
+            <a href={m.href} class={`dd-item${currentPath === m.href ? ' active' : ''}`} role="menuitem">
+              <LucideIcon name={m.icon} size={16} />{m.label}
+            </a>
+          ))}
+        </div>
+      </div>
     </nav>
 
     <div class="nav-actions">
-      {contactSection ? (
-        <a href={`${anchorBase}#contact`} class="nav-contact-btn" data-section="contact">Contact</a>
-      ) : null}
-      <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle theme">
-        <svg class="i-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42M6.35 17.65l-1.42 1.42"/></svg>
-        <svg class="i-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.9 13a9 9 0 0 1-9.9-9.9A9 9 0 1 0 20.9 13Z"/></svg>
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="Switch theme">
+        <svg class="i-sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42M6.35 17.65l-1.42 1.42"/></svg>
+        <svg class="i-moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.9 13a9 9 0 0 1-9.9-9.9A9 9 0 1 0 20.9 13Z"/></svg>
       </button>
       <button id="navToggle" class="icon-btn nav-burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu">
-        <span class="burger-box" aria-hidden="true">
-          <span class="burger-line"></span>
-          <span class="burger-line"></span>
-          <span class="burger-line"></span>
-        </span>
+        <svg class="i-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
     </div>
   </div>
 
-  <div class="mobile-menu" id="mobileMenu" hidden>
+  <div class="mobile-menu" id="mobileMenu">
     <nav aria-label="Mobile">
       {navItems.map((s) => (
-        <a href={`${anchorBase}#${s.key}`} class="mobile-link" data-section={s.key}>{s.label}</a>
+        <a href={`${anchorBase}#${s.key === 'hero' ? 'home' : s.key}`} class="mobile-link" data-section={s.key}>{s.label}</a>
       ))}
       {hasFrames ? <a href="/frames" class="mobile-link">Frames</a> : null}
       {contactSection ? (
         <a href={`${anchorBase}#contact`} class="mobile-link" data-section="contact">Contact</a>
       ) : null}
+
+      <p class="mobile-group">Explore</p>
+      {MORE_LINKS.map((m) => (
+        <a href={m.href} class={`mobile-link mobile-more${currentPath === m.href ? ' active' : ''}`}>
+          <LucideIcon name={m.icon} size={17} />{m.label}
+        </a>
+      ))}
     </nav>
   </div>
 </header>
 
 <style>
-.i-moon { display: none; }
-:global([data-theme="light"]) .i-moon { display: block; }
-:global([data-theme="light"]) .i-sun { display: none; }
-#themeToggle svg { transition: transform 180ms ease; }
-#themeToggle:hover svg { transform: rotate(-12deg); }
-[hidden] { display: none !important; }
+  [hidden] { display: none !important; }
 
-.site-nav { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--color-bg) 88%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 78%, transparent); backdrop-filter: blur(18px); }
-.nav-inner { display: flex; align-items: center; justify-content: space-between; min-height: 4.5rem; gap: 1.5rem; }
-.brand { display: inline-flex; align-items: center; gap: .6rem; flex-shrink: 0; }
-.brand-mark { font-size: 1.2rem; font-weight: 700; letter-spacing: -.1em; color: var(--color-brand-400); border-bottom: 2px solid var(--color-brand-400); padding-bottom: 2px; }
-.brand-name { font-size: .88rem; font-weight: 600; }
-.nav-links { display: none; align-items: center; gap: 1.1rem; }
-.nav-link { position: relative; padding-block: 1rem; color: var(--color-muted); font-size: .8rem; white-space: nowrap; }
-.nav-link::after { content: ''; position: absolute; left: 0; right: 0; bottom: .5rem; height: 1px; background: var(--color-brand-400); transform: scaleX(0); transform-origin: left; transition: transform 180ms ease; }
-.nav-link:hover, .nav-link.active { color: var(--color-text); }
-.nav-link:hover::after, .nav-link.active::after { transform: scaleX(1); }
-.nav-actions { display: flex; align-items: center; gap: .5rem; }
-.nav-contact-btn { display: none; align-items: center; padding: .55rem 1rem; font-size: .78rem; font-weight: 600; color: var(--color-text); border: 1px solid var(--color-border); border-radius: 1.5rem; letter-spacing: .01em; transition: border-color 150ms ease, color 150ms ease, background 150ms ease; white-space: nowrap; }
-.nav-contact-btn:hover, .nav-contact-btn.active { border-color: var(--color-border); color: var(--color-bg); background: var(--color-text); }
-.icon-btn { display: grid; place-items: center; width: 2.65rem; height: 2.65rem; color: var(--color-muted); border: 1px solid var(--color-border); border-radius: 50%; background: color-mix(in srgb, var(--color-surface) 55%, transparent); }
-.icon-btn:hover { color: var(--color-text); border-color: var(--color-muted); }
+  .site-nav {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in srgb, var(--color-bg) 85%, transparent);
+    border-bottom: 1px solid var(--color-border);
+    backdrop-filter: blur(12px);
+  }
+  .nav-inner { display: flex; align-items: center; justify-content: space-between; min-height: var(--nav-height); gap: 1rem; }
+  .brand { display: inline-flex; align-items: center; gap: 0.55rem; flex-shrink: 0; }
+  .brand-name { font-size: 0.9rem; font-weight: 600; letter-spacing: -0.01em; }
 
-/* Animated hamburger → asymmetric, off-center cross */
-.nav-burger .burger-box { position: relative; display: block; width: 17px; height: 13px; }
-.nav-burger .burger-line { position: absolute; left: 0; width: 100%; height: 2px; border-radius: 99px; background: currentColor; transform-origin: center; transition: transform .45s cubic-bezier(.66,-0.3,.3,1.4), opacity .22s ease; }
-.nav-burger .burger-line:nth-child(1) { top: 0; }
-.nav-burger .burger-line:nth-child(2) { top: 5.5px; }
-.nav-burger .burger-line:nth-child(3) { top: 11px; }
-/* interchanging timing: on close line 3 leads, line 1 lags */
-.nav-burger .burger-line:nth-child(1) { transition-delay: .14s; }
-.nav-burger .burger-line:nth-child(3) { transition-delay: 0s; }
-/* open: asymmetric arms (slid along each stroke) + line 1 leads, line 3 lags */
-.nav-burger[aria-expanded="true"] .burger-line:nth-child(1) { transform: translateY(5.5px) rotate(45deg) scaleX(1.1) translateX(13%); transition-delay: 0s; }
-.nav-burger[aria-expanded="true"] .burger-line:nth-child(2) { opacity: 0; transform: scaleX(0); transition-delay: 0s; }
-.nav-burger[aria-expanded="true"] .burger-line:nth-child(3) { transform: translateY(-5.5px) rotate(-45deg) scaleX(1.1) translateX(13%); transition-delay: .14s; }
-@media(prefers-reduced-motion: reduce) { .nav-burger .burger-line { transition: none; } }
-.mobile-menu { border-top: 1px solid var(--color-border); background: color-mix(in srgb, var(--color-bg) 96%, transparent); max-height: calc(100dvh - 4.5rem); overflow-y: auto; }
-.mobile-menu nav { display: grid; padding: .5rem 1.25rem 1rem; }
-.mobile-link { padding: .85rem .5rem; color: var(--color-muted); border-bottom: 1px solid var(--color-border); font-size: 1rem; }
-.mobile-link.active { color: var(--color-brand-400); }
-/* Staggered flow-in when the menu opens (top → bottom, one by one) */
-.mobile-link { transform-origin: top center; }
-#mobileMenu:not([hidden]):not(.closing) .mobile-link { animation: mobileLinkIn .4s cubic-bezier(.22,.9,.32,1) both; }
-#mobileMenu:not([hidden]):not(.closing) .mobile-link:nth-child(1) { animation-delay: .02s; }
-#mobileMenu:not([hidden]):not(.closing) .mobile-link:nth-child(2) { animation-delay: .10s; }
-#mobileMenu:not([hidden]):not(.closing) .mobile-link:nth-child(3) { animation-delay: .18s; }
-#mobileMenu:not([hidden]):not(.closing) .mobile-link:nth-child(4) { animation-delay: .26s; }
-#mobileMenu:not([hidden]):not(.closing) .mobile-link:nth-child(5) { animation-delay: .34s; }
-#mobileMenu:not([hidden]):not(.closing) .mobile-link:nth-child(6) { animation-delay: .42s; }
-#mobileMenu:not([hidden]):not(.closing) .mobile-link:nth-child(7) { animation-delay: .50s; }
-#mobileMenu:not([hidden]):not(.closing) .mobile-link:nth-child(8) { animation-delay: .58s; }
-@keyframes mobileLinkIn { 0% { opacity: 0; transform: translateY(-18px) scaleY(.7); } 60% { opacity: 1; } 100% { opacity: 1; transform: translateY(0) scaleY(1); } }
+  .nav-links { display: none; align-items: center; gap: 0.35rem; }
+  .nav-link {
+    padding: 0.4rem 0.6rem; border-radius: 7px;
+    color: var(--color-muted); font-size: 0.875rem;
+    white-space: nowrap; transition: color 150ms ease, background-color 150ms ease;
+  }
+  .nav-link:hover { color: var(--color-text); background: var(--color-surface); }
+  .nav-link.active { color: var(--color-text); }
 
-/* Flow-out when the menu closes (bottom → top, retracting) */
-#mobileMenu.closing .mobile-link { animation: mobileLinkOut .34s cubic-bezier(.4,0,.6,1) both; }
-#mobileMenu.closing .mobile-link:nth-child(1) { animation-delay: .42s; }
-#mobileMenu.closing .mobile-link:nth-child(2) { animation-delay: .35s; }
-#mobileMenu.closing .mobile-link:nth-child(3) { animation-delay: .28s; }
-#mobileMenu.closing .mobile-link:nth-child(4) { animation-delay: .21s; }
-#mobileMenu.closing .mobile-link:nth-child(5) { animation-delay: .14s; }
-#mobileMenu.closing .mobile-link:nth-child(6) { animation-delay: .07s; }
-#mobileMenu.closing .mobile-link:nth-child(7) { animation-delay: .03s; }
-#mobileMenu.closing .mobile-link:nth-child(8) { animation-delay: 0s; }
-@keyframes mobileLinkOut { 0% { opacity: 1; transform: translateY(0) scaleY(1); } 100% { opacity: 0; transform: translateY(-16px) scaleY(.7); } }
-@media(prefers-reduced-motion: reduce) { #mobileMenu .mobile-link { animation: none !important; } }
-@media(min-width: 1100px) { .nav-links { display: flex; } .nav-contact-btn { display: inline-flex; } .nav-burger { display: none; } .mobile-menu { display: none !important; } }
-@media(max-width: 359px) { .brand-name { display: none; } }
+  /* "More" dropdown */
+  .nav-dd { position: relative; }
+  .nav-dd-btn { display: inline-flex; align-items: center; gap: 0.25rem; cursor: pointer; }
+  .dd-caret { transition: transform 200ms ease; }
+  .nav-dd:hover .dd-caret,
+  .nav-dd:focus-within .dd-caret,
+  .nav-dd.open .dd-caret { transform: rotate(180deg); }
 
-.brand-mark { border: 1px solid var(--color-border); padding: 7px 9px; border-radius: 10px; background: var(--color-surface); font-size: 1rem; }
-.nav-inner { min-height: 5rem; }
-.nav-contact-btn { border-radius: 10px; background: var(--color-text); color: var(--color-bg); }
+  /* invisible bridge so the pointer can cross the gap into the menu */
+  .nav-dd::after {
+    content: ''; position: absolute; top: 100%; left: 0; right: 0;
+    height: 0.6rem;
+  }
+
+  .nav-dd-menu {
+    position: absolute; top: calc(100% + 0.5rem); right: 0; z-index: 60;
+    min-width: 11.5rem; padding: 0.4rem; display: grid; gap: 0.1rem;
+    background: var(--color-surface); border: 1px solid var(--color-border);
+    border-radius: 11px; box-shadow: var(--shadow-lift);
+    transform-origin: top right;
+    opacity: 0; visibility: hidden;
+    transform: translateY(-10px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 200ms ease,
+      transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0s linear 240ms;
+  }
+  .nav-dd:hover .nav-dd-menu,
+  .nav-dd:focus-within .nav-dd-menu,
+  .nav-dd.open .nav-dd-menu {
+    opacity: 1; visibility: visible;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+    transition: opacity 200ms ease,
+      transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0s;
+  }
+  .dd-item {
+    display: flex; align-items: center; gap: 0.6rem;
+    padding: 0.55rem 0.65rem; border-radius: 8px;
+    font-size: 0.875rem; color: var(--color-muted);
+    opacity: 0; transform: translateY(-6px);
+    transition: opacity 180ms ease,
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 150ms ease, background-color 150ms ease;
+  }
+  /* items stream in top-to-bottom; no delay on the way out */
+  .nav-dd:hover .dd-item,
+  .nav-dd:focus-within .dd-item,
+  .nav-dd.open .dd-item { opacity: 1; transform: translateY(0); }
+  .nav-dd:hover .dd-item:nth-child(1),
+  .nav-dd:focus-within .dd-item:nth-child(1),
+  .nav-dd.open .dd-item:nth-child(1) { transition-delay: 30ms; }
+  .nav-dd:hover .dd-item:nth-child(2),
+  .nav-dd:focus-within .dd-item:nth-child(2),
+  .nav-dd.open .dd-item:nth-child(2) { transition-delay: 70ms; }
+  .nav-dd:hover .dd-item:nth-child(3),
+  .nav-dd:focus-within .dd-item:nth-child(3),
+  .nav-dd.open .dd-item:nth-child(3) { transition-delay: 110ms; }
+  .nav-dd:hover .dd-item:nth-child(4),
+  .nav-dd:focus-within .dd-item:nth-child(4),
+  .nav-dd.open .dd-item:nth-child(4) { transition-delay: 150ms; }
+  .dd-item :global(svg) { color: var(--color-faint); }
+  .dd-item:hover { color: var(--color-text); background: var(--color-bg); }
+  .dd-item.active { color: var(--color-text); }
+  .dd-item.active :global(svg) { color: var(--color-text); }
+
+  .nav-actions { display: flex; align-items: center; gap: 0.35rem; }
+  .icon-btn {
+    display: grid; place-items: center; width: 2.5rem; height: 2.5rem;
+    color: var(--color-muted); border: 1px solid var(--color-border); border-radius: 8px;
+    transition: color 150ms ease, border-color 150ms ease;
+  }
+  .icon-btn:hover { color: var(--color-text); border-color: var(--color-faint); }
+
+  .i-moon { display: block; }
+  .i-sun { display: none; }
+  :global([data-theme='dark']) .i-moon { display: none; }
+  :global([data-theme='dark']) .i-sun { display: block; }
+
+  .nav-burger .i-close { display: none; }
+  .nav-burger[aria-expanded='true'] .i-open { display: none; }
+  .nav-burger[aria-expanded='true'] .i-close { display: block; }
+
+  .mobile-menu {
+    border-top: 1px solid transparent; background: var(--color-bg);
+    display: grid; grid-template-rows: 0fr;
+    visibility: hidden; opacity: 0;
+    transition: grid-template-rows 340ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 220ms ease, border-color 220ms ease,
+      visibility 0s linear 340ms;
+  }
+  .mobile-menu.open {
+    grid-template-rows: 1fr; visibility: visible; opacity: 1;
+    border-top-color: var(--color-border);
+    transition: grid-template-rows 340ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 220ms ease, border-color 220ms ease, visibility 0s;
+  }
+  .mobile-menu nav {
+    display: grid; min-height: 0; overflow: hidden;
+    padding: 0.5rem clamp(1.25rem, 5vw, 2rem) 1rem;
+  }
+  /* links flow in top-to-bottom */
+  .mobile-menu nav > * {
+    opacity: 0; transform: translateY(-10px);
+    transition: opacity 300ms ease, transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mobile-menu.open nav > * { opacity: 1; transform: translateY(0); }
+  .mobile-menu.open nav > :nth-child(1) { transition-delay: 70ms; }
+  .mobile-menu.open nav > :nth-child(2) { transition-delay: 110ms; }
+  .mobile-menu.open nav > :nth-child(3) { transition-delay: 150ms; }
+  .mobile-menu.open nav > :nth-child(4) { transition-delay: 190ms; }
+  .mobile-menu.open nav > :nth-child(5) { transition-delay: 230ms; }
+  .mobile-menu.open nav > :nth-child(6) { transition-delay: 270ms; }
+  .mobile-menu.open nav > :nth-child(7) { transition-delay: 310ms; }
+  .mobile-menu.open nav > :nth-child(8) { transition-delay: 350ms; }
+  .mobile-menu.open nav > :nth-child(9) { transition-delay: 390ms; }
+  .mobile-menu.open nav > :nth-child(10) { transition-delay: 430ms; }
+  .mobile-menu.open nav > :nth-child(n + 11) { transition-delay: 470ms; }
+  .mobile-link {
+    padding: 0.85rem 0.25rem; color: var(--color-muted);
+    border-bottom: 1px solid var(--color-border); font-size: 1rem;
+  }
+  .mobile-link:last-child { border-bottom: 0; }
+  .mobile-link.active { color: var(--color-text); }
+  .mobile-group {
+    margin: 1rem 0 0.1rem; padding: 0 0.25rem;
+    font: 500 0.72rem var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--color-faint);
+  }
+  .mobile-more { display: flex; align-items: center; gap: 0.7rem; }
+  .mobile-more :global(svg) { color: var(--color-faint); }
+
+  @media (min-width: 820px) {
+    .nav-links { display: flex; }
+    .nav-burger { display: none; }
+    .mobile-menu { display: none !important; }
+  }
+  @media (max-width: 360px) { .brand-name { display: none; } }
 </style>
 
 <script>
-  // Theme toggle
+  const root = document.documentElement;
   const toggle = document.getElementById('themeToggle');
-  const syncThemeLabel = () => toggle?.setAttribute('aria-label', document.documentElement.dataset.theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
-  syncThemeLabel();
+  const syncLabel = () =>
+    toggle?.setAttribute('aria-label', root.getAttribute('data-theme') === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+  syncLabel();
   toggle?.addEventListener('click', () => {
-    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-    const next = isLight ? '' : 'light';
-    if (next) document.documentElement.setAttribute('data-theme', 'light');
-    else document.documentElement.removeAttribute('data-theme');
-    try { localStorage.setItem('theme', next || 'dark'); } catch {}
-    syncThemeLabel();
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    if (next === 'dark') root.setAttribute('data-theme', 'dark');
+    else root.removeAttribute('data-theme');
+    try { localStorage.setItem('theme', next); } catch {}
+    syncLabel();
   });
-  const navInner = document.querySelector('.nav-inner');
-  if (navInner) new ResizeObserver(() => document.documentElement.style.setProperty('--nav-height', `${navInner.getBoundingClientRect().height}px`)).observe(navInner);
 
-  // Disclosure navigation supports Escape, outside clicks, and resize.
+  const navInner = document.querySelector('.nav-inner');
+  if (navInner) new ResizeObserver(() =>
+    root.style.setProperty('--nav-height', `${navInner.getBoundingClientRect().height}px`)
+  ).observe(navInner);
+
   const burger = document.getElementById('navToggle');
   const menu = document.getElementById('mobileMenu');
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let closeTimer: number | undefined;
   function openMenu() {
-    if (!menu || !burger) return;
-    clearTimeout(closeTimer);
-    menu.classList.remove('closing');
-    menu.removeAttribute('hidden');
-    burger.setAttribute('aria-expanded', 'true');
-    burger.setAttribute('aria-label', 'Close menu');
+    menu?.classList.add('open');
+    burger?.setAttribute('aria-expanded', 'true');
+    burger?.setAttribute('aria-label', 'Close menu');
   }
   function closeMenu(restoreFocus = false) {
-    if (!menu || !burger || menu.hasAttribute('hidden')) return;
-    burger.setAttribute('aria-expanded', 'false');
-    burger.setAttribute('aria-label', 'Open menu');
-    if (reduceMotion.matches) {
-      menu.classList.remove('closing');
-      menu.setAttribute('hidden', '');
-    } else {
-      // Let the links retract (bottom → top) before hiding the panel.
-      menu.classList.add('closing');
-      clearTimeout(closeTimer);
-      closeTimer = window.setTimeout(() => {
-        menu.setAttribute('hidden', '');
-        menu.classList.remove('closing');
-      }, 820);
-    }
-    if (restoreFocus) burger.focus();
+    if (!menu || !menu.classList.contains('open')) return;
+    menu.classList.remove('open');
+    burger?.setAttribute('aria-expanded', 'false');
+    burger?.setAttribute('aria-label', 'Open menu');
+    if (restoreFocus) burger?.focus();
   }
   burger?.addEventListener('click', () => {
-    if (menu?.hasAttribute('hidden') || menu?.classList.contains('closing')) openMenu();
-    else closeMenu();
+    if (menu?.classList.contains('open')) closeMenu(); else openMenu();
   });
   menu?.querySelectorAll('a').forEach(a => a.addEventListener('click', () => closeMenu()));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu?.hasAttribute('hidden')) closeMenu(true); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(true); });
   document.addEventListener('click', e => { if (!(e.target as Element).closest('#siteNav')) closeMenu(); });
-  window.matchMedia('(min-width: 1100px)').addEventListener('change', () => closeMenu());
+  window.matchMedia('(min-width: 820px)').addEventListener('change', () => closeMenu());
 
-  // Both copies of a section link get the same active state.
+  // "More" dropdown (desktop): opens on hover/focus, fades out on leave, and
+  // still toggles on click/tap for touch devices.
+  const moreBtn = document.getElementById('moreBtn');
+  const navDd = moreBtn?.closest('.nav-dd');
+  const closeMore = () => { navDd?.classList.remove('open'); moreBtn?.setAttribute('aria-expanded', 'false'); };
+  const openMore = () => { navDd?.classList.add('open'); moreBtn?.setAttribute('aria-expanded', 'true'); };
+  moreBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (navDd?.classList.contains('open')) closeMore(); else openMore();
+  });
+  navDd?.addEventListener('mouseenter', openMore);
+  navDd?.addEventListener('mouseleave', closeMore);
+  document.addEventListener('click', e => { if (!(e.target as Element).closest('.nav-dd')) closeMore(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMore(); });
+
+  // Scroll spy: mark the active section link (desktop + mobile copies).
   const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-section]'));
   const spy = new IntersectionObserver(entries => {
     for (const entry of entries) {
@@ -203,6 +316,6 @@ const contactSection = sections.find((s) => s.key === 'contact' && s.is_visible 
         else link.removeAttribute('aria-current');
       }
     }
-  }, { rootMargin: '-25% 0px -65% 0px' });
+  }, { rootMargin: '-30% 0px -60% 0px' });
   document.querySelectorAll('section[id]').forEach(s => spy.observe(s));
 </script>

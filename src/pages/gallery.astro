@@ -1,0 +1,131 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteNav from '../components/SiteNav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import LucideIcon from '../components/LucideIcon.astro';
+import BackButton from '../components/BackButton.astro';
+import { getSiteSettings, getSections, getSocialLinks } from '../lib/content';
+import { getGalleryImages } from '../lib/gallery';
+
+const [settings, sections, socials] = await Promise.all([
+  getSiteSettings(), getSections(), getSocialLinks(),
+]);
+const images = getGalleryImages();
+---
+<BaseLayout
+  title={`Gallery | ${settings.site_name}`}
+  description="Photo gallery of Prashant Subedi."
+  path="/gallery"
+  settings={settings}
+  socials={socials}
+>
+  <SiteNav sections={sections} settings={settings} anchorBase="/" />
+  <BackButton />
+  <main id="main-content" tabindex="-1">
+    <section class="section">
+      <div class="container-page">
+        <div class="sec-head">
+          <h2 class="sec-title"><span class="sec-ic"><LucideIcon name="image" size={17} /></span>Gallery</h2>
+          <p class="sec-lead">Moments and snapshots.</p>
+        </div>
+
+        {images.length ? (
+          <div class="gallery-grid">
+            {images.map((img) => (
+              <a class="g-item" href={img.src} data-full={img.src} aria-label={`View ${img.name}`}>
+                <img src={img.src} alt={img.name} loading="lazy" />
+              </a>
+            ))}
+          </div>
+        ) : (
+          <div class="empty-state">
+            <span class="es-ic"><LucideIcon name="image" size={26} /></span>
+            <p class="es-title">Nothing to show currently</p>
+          </div>
+        )}
+      </div>
+    </section>
+
+    <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Image viewer">
+      <button class="lb-close" id="lbClose" type="button" aria-label="Close image">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <img class="lb-img" id="lbImg" alt="" />
+    </div>
+  </main>
+  <SiteFooter settings={settings} sections={sections} socials={socials} anchorBase="/" />
+</BaseLayout>
+
+<style>
+  .gallery-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.85rem;
+  }
+  .g-item {
+    display: block; aspect-ratio: 1 / 1; overflow: hidden;
+    border-radius: var(--radius-card); border: 1px solid var(--color-border);
+    background: var(--color-surface-2);
+  }
+  .g-item img {
+    width: 100%; height: 100%; object-fit: cover;
+    transition: transform 400ms ease, filter 400ms ease;
+  }
+  .g-item:hover img { transform: scale(1.04); }
+
+  @media (max-width: 760px) { .gallery-grid { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; } }
+
+  /* Lightbox */
+  .lightbox[hidden] { display: none; }
+  .lightbox {
+    position: fixed; inset: 0; z-index: 100;
+    display: grid; place-items: center; padding: clamp(1rem, 4vw, 2.5rem);
+    background: color-mix(in srgb, #000 82%, transparent);
+    backdrop-filter: blur(4px);
+  }
+  .lb-img {
+    max-width: min(92vw, 1100px); max-height: 88vh; width: auto; height: auto;
+    border-radius: 10px; box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.6);
+  }
+  .lb-close {
+    position: fixed; top: clamp(0.85rem, 3vw, 1.5rem); right: clamp(0.85rem, 3vw, 1.5rem);
+    display: grid; place-items: center; width: 2.6rem; height: 2.6rem;
+    border-radius: 50%; color: #fff;
+    background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25);
+    transition: background-color 150ms ease;
+  }
+  .lb-close:hover { background: rgba(255, 255, 255, 0.24); }
+</style>
+
+<script>
+  const lb = document.getElementById('lightbox');
+  const lbImg = document.getElementById('lbImg') as HTMLImageElement | null;
+  const lbClose = document.getElementById('lbClose');
+  let lastFocus: HTMLElement | null = null;
+
+  function openLb(src: string, trigger: HTMLElement) {
+    if (!lb || !lbImg) return;
+    lastFocus = trigger;
+    lbImg.src = src;
+    lb.removeAttribute('hidden');
+    document.body.style.overflow = 'hidden';
+    lbClose?.focus();
+  }
+  function closeLb() {
+    if (!lb || !lbImg) return;
+    lb.setAttribute('hidden', '');
+    lbImg.src = '';
+    document.body.style.overflow = '';
+    lastFocus?.focus();
+  }
+
+  document.querySelectorAll<HTMLAnchorElement>('.g-item').forEach((a) => {
+    a.addEventListener('click', (e) => {
+      const full = a.getAttribute('data-full');
+      if (!full) return;
+      e.preventDefault();
+      openLb(full, a);
+    });
+  });
+  lbClose?.addEventListener('click', closeLb);
+  lb?.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lb && !lb.hasAttribute('hidden')) closeLb(); });
+</script>

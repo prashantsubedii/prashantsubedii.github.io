@@ -1,0 +1,38 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteNav from '../components/SiteNav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import LucideIcon from '../components/LucideIcon.astro';
+import BackButton from '../components/BackButton.astro';
+import { getSiteSettings, getSections, getSocialLinks } from '../lib/content';
+
+const [settings, sections, socials] = await Promise.all([
+  getSiteSettings(), getSections(), getSocialLinks(),
+]);
+---
+<BaseLayout
+  title={`Workshops | ${settings.site_name}`}
+  description="Workshops and sessions by Prashant Subedi."
+  path="/workshops"
+  settings={settings}
+  socials={socials}
+  noindex
+>
+  <SiteNav sections={sections} settings={settings} anchorBase="/" />
+  <BackButton />
+  <main id="main-content" tabindex="-1">
+    <section class="section">
+      <div class="container-page">
+        <div class="sec-head">
+          <h2 class="sec-title"><span class="sec-ic"><LucideIcon name="users" size={17} /></span>Workshops</h2>
+          <p class="sec-lead">Talks, sessions and hands-on workshops I have led or taken part in.</p>
+        </div>
+        <div class="empty-state">
+          <span class="es-ic"><LucideIcon name="inbox" size={26} /></span>
+          <p class="es-title">Nothing to show currently</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <SiteFooter settings={settings} sections={sections} socials={socials} anchorBase="/" />
+</BaseLayout>
