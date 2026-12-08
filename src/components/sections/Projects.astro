@@ -20,7 +20,13 @@ const githubProfile = repos[0]?.owner ? `https://github.com/${repos[0].owner}` :
       <div class="proj-grid">
         {pinnedRepos.map((r) => (
           <article class="proj">
-            <a class="proj-media" href={`/projects/${r.slug}`} aria-label={`Read about ${r.name}`}>
+            <a
+              class="proj-media"
+              href={r.hasRepo ? `/projects/${r.slug}` : r.liveUrl}
+              target={r.hasRepo ? undefined : '_blank'}
+              rel={r.hasRepo ? undefined : 'noopener'}
+              aria-label={r.hasRepo ? `Read about ${r.name}` : `Visit ${r.name}`}
+            >
               <span class="proj-ph" aria-hidden="true">
                 <span class="ph-name">{r.name}</span>
                 {r.language ? <span class="ph-lang mono">{r.language}</span> : null}
@@ -38,8 +44,9 @@ const githubProfile = repos[0]?.owner ? `https://github.com/${repos[0].owner}` :
               <p class="proj-desc">{r.description}</p>
               {r.topics?.length ? <div class="proj-tags">{r.topics.slice(0, 4).map((t) => <span class="tag-brand">{t}</span>)}</div> : null}
               <div class="proj-links">
-                <a href={`/projects/${r.slug}`}>Case study <LucideIcon name="arrow-right" size={14} /></a>
-                <a href={r.url} target="_blank" rel="noopener">GitHub <LucideIcon name="external-link" size={13} /></a>
+                {r.hasRepo ? <a href={`/projects/${r.slug}`}>Case study <LucideIcon name="arrow-right" size={14} /></a> : null}
+                {r.liveUrl ? <a href={r.liveUrl} target="_blank" rel="noopener">Live site <LucideIcon name="external-link" size={13} /></a> : null}
+                {r.hasRepo ? <a href={r.url} target="_blank" rel="noopener">GitHub <LucideIcon name="external-link" size={13} /></a> : null}
               </div>
             </div>
           </article>

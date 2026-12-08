@@ -19,34 +19,79 @@ export interface Repo {
   language: string | null;
   languageColor: string | null;
   topics: string[];
+  liveUrl: string | null;   // deployed site, if any
+  hasRepo: boolean;         // false for manual projects without a public GitHub repo
 }
 
 export function repoSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+/** Served path of a local screenshot for a project, or null if there isn't one. */
+function localImage(slug: string): string | null {
+  const ext = ['webp', 'png'].find(e =>
+    fs.existsSync(path.join(process.cwd(), 'public', 'assets', 'projects', `${slug}.${e}`)));
+  return ext ? `/assets/projects/${slug}.${ext}` : null;
+}
+
+// Live site URLs keyed by repo slug. Kept here in code (not in the auto-synced
+// pinned.json) so the daily pin sync — which only knows GitHub data — can't wipe
+// them. Add a line here when a pinned repo gets a deployed site.
+const LIVE_URLS: Record<string, string> = {
+  nepaldisaster: 'https://nepaldisaster.com',
+};
+
+// Projects that have no pinned GitHub repo (e.g. the source isn't public yet).
+// They're shown after the pinned repos and link to their live site, not a repo.
+interface ManualProject { name: string; description: string; liveUrl: string; language?: string | null; topics?: string[]; }
+const MANUAL_PROJECTS: ManualProject[] = [
+  {
+    name: 'NepalBuddy',
+    description:
+      'A travel companion for Nepal — plan treks, discover activities and browse trek agencies and hotels, with live mountain conditions and traveller info in one place.',
+    liveUrl: 'https://nepalbuddy.com',
+    topics: ['Travel', 'Trekking', 'Nepal'],
+  },
+];
+
 export function getPinnedRepos(): Repo[] {
+  let pinned: Repo[] = [];
   try {
     const p = path.join(process.cwd(), 'public', 'assets', 'pinned.json');
     const json = JSON.parse(fs.readFileSync(p, 'utf-8'));
     const list = Array.isArray(json.pinnedRepos) ? json.pinnedRepos : [];
-    return list.map((r: any) => {
+    pinned = list.map((r: any) => {
       const m = String(r.url ?? '').match(/github\.com\/([^/]+)\/([^/]+)/i);
       const owner = m ? m[1] : 'prashantsubedii';
       const slug = repoSlug(r.name);
-      const localExtension = ['webp', 'png'].find(ext => fs.existsSync(path.join(process.cwd(), 'public', 'assets', 'projects', `${slug}.${ext}`)));
       return {
         name: r.name, slug, owner,
         description: r.description ?? '', url: r.url,
-        defaultBranch: r.defaultBranch ?? 'main', openGraphImage: localExtension ? `/assets/projects/${slug}.${localExtension}` : r.openGraphImage ?? '',
+        defaultBranch: r.defaultBranch ?? 'main', openGraphImage: localImage(slug) ?? r.openGraphImage ?? '',
         stars: r.stars ?? 0, forks: r.forks ?? 0,
         language: r.language ?? null, languageColor: r.languageColor ?? null,
         topics: Array.isArray(r.topics) ? r.topics : [],
+        liveUrl: LIVE_URLS[slug] ?? null, hasRepo: true,
       } as Repo;
     });
   } catch {
-    return [];
+    pinned = [];
   }
+
+  const manual: Repo[] = MANUAL_PROJECTS.map((mp) => {
+    const slug = repoSlug(mp.name);
+    return {
+      name: mp.name, slug, owner: 'prashantsubedii',
+      description: mp.description, url: '', defaultBranch: 'main',
+      openGraphImage: localImage(slug) ?? '',
+      stars: 0, forks: 0,
+      language: mp.language ?? null, languageColor: null,
+      topics: mp.topics ?? [],
+      liveUrl: mp.liveUrl, hasRepo: false,
+    } as Repo;
+  });
+
+  return [...pinned, ...manual];
 }
 
 /** Rewrite README relative image/link URLs so they resolve against the repo. */

@@ -8,7 +8,7 @@ import { getSiteSettings, getSocialLinks, getSections } from '../../lib/content'
 import { getPinnedRepos, getRepoReadmeHtml, type Repo } from '../../lib/github';
 
 export async function getStaticPaths() {
-  const repos = getPinnedRepos();
+  const repos = getPinnedRepos().filter((r) => r.hasRepo);
   const withReadme = await Promise.all(repos.map(async (repo) => ({
     params: { slug: repo.slug },
     props: { repo, readme: await getRepoReadmeHtml(repo) },
@@ -47,7 +47,8 @@ const [settings, socials, sections] = await Promise.all([
         {repo.description ? <p class="proj-lede">{repo.description}</p> : null}
         {repo.topics?.length ? <div class="proj-tags">{repo.topics.map((t) => <span class="tag-brand">{t}</span>)}</div> : null}
         <div class="ph-actions">
-          <a class="btn btn-primary" href={repo.url} target="_blank" rel="noopener"><LucideIcon name="github" size={16} />View on GitHub</a>
+          {repo.liveUrl ? <a class="btn btn-primary" href={repo.liveUrl} target="_blank" rel="noopener"><LucideIcon name="external-link" size={16} />Visit live site</a> : null}
+          <a class={repo.liveUrl ? 'btn btn-ghost' : 'btn btn-primary'} href={repo.url} target="_blank" rel="noopener"><LucideIcon name="github" size={16} />View on GitHub</a>
           <a class="btn btn-ghost" href="/#featured-projects"><LucideIcon name="layers" size={16} />More projects</a>
         </div>
       </header>

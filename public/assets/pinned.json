@@ -15,18 +15,6 @@
       "topics": []
     },
     {
-      "name": "SkillBazar",
-      "description": "SkillBazar is a fiverr like freelancing platform based on Nepal",
-      "url": "https://github.com/prashantsubedii/SkillBazar",
-      "defaultBranch": "main",
-      "openGraphImage": "https://opengraph.githubassets.com/1/prashantsubedii/SkillBazar",
-      "stars": 1,
-      "forks": 0,
-      "language": "Python",
-      "languageColor": "#3572A5",
-      "topics": []
-    },
-    {
       "name": "nepaldisaster",
       "description": "Disaster realtime news and risk reduction site for nepal",
       "url": "https://github.com/prashantsubedii/nepaldisaster",
